@@ -46,6 +46,13 @@ describe('本机草稿', () => {
       buildRoster(workspace.plan!, workspace.sheets, workspace),
     );
   });
+  it('保存已应用的手动分区并兼容缺少应用标记的旧草稿', () => {
+    const draft = createDraft({ ...fixture(), manualMappingApplied: true });
+    expect(parseDraft(draft).workspace.manualMappingApplied).toBe(true);
+    const { manualMappingApplied, ...legacyWorkspace } = draft.workspace;
+    const restored = parseDraft({ ...draft, workspace: legacyWorkspace }).workspace;
+    expect(restored).toEqual({ ...legacyWorkspace, manualMappingApplied: false });
+  });
   it('存储白名单排除访问口令、密钥、导出确认与连接状态', () => {
     const draft = createDraft({
       ...fixture(),

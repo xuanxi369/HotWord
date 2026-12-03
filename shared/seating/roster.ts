@@ -216,7 +216,7 @@ export function buildRoster(plan: Plan, sheets: SheetData[], options: RosterOpti
         for (let row = bounds.start.row; row <= bounds.end.row; row++) {
           const cell = lookup.get(`${range.nameColumn}${row}`);
           if (!cell) continue;
-          // Excluding a person also accounts for the mapped fields in that row.
+          // Account for mapped cells even when the person or a field is excluded.
           const fields: Partial<RosterFields> = {};
           for (const [field, col] of [
             ['phone', range.phoneColumn],
@@ -225,8 +225,9 @@ export function buildRoster(plan: Plan, sheets: SheetData[], options: RosterOpti
           ] as const) {
             const value = col ? lookup.get(`${col}${row}`) : undefined;
             if (value) {
-              fields[field] = value.text;
-              consumed.add(sourceId(sheet.name, value.address));
+              const id = sourceId(sheet.name, value.address);
+              consumed.add(id);
+              if (!excluded.has(id)) fields[field] = value.text;
             }
           }
           consumed.add(sourceId(sheet.name, cell.address));

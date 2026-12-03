@@ -18,11 +18,24 @@ export function ReviewPage({ work, onMapping }: { work: RosterWorkspace; onMappi
     activeSheets,
     acknowledged,
     setAcknowledged,
+    canExport,
     exporting,
     exported,
     exportExcel,
   } = work;
   useEffect(() => setFilter('all'), [plan?.zones]);
+  if (work.manualPlanNeedsConfirmation)
+    return (
+      <>
+        <div className="notice-box">
+          请检查原表范围和表格布局，然后点击「应用分区」。
+          <button className="text-btn" onClick={onMapping}>
+            确认分区
+          </button>
+        </div>
+        <SourcePreview sheets={activeSheets} />
+      </>
+    );
   if (!review || !plan)
     return (
       <div className="error-box">
@@ -67,13 +80,7 @@ export function ReviewPage({ work, onMapping }: { work: RosterWorkspace; onMappi
         </label>
         <button
           className="primary-btn export-btn"
-          disabled={
-            !acknowledged ||
-            !!review.errors.length ||
-            !!review.unassigned.length ||
-            !review.people.length ||
-            exporting
-          }
+          disabled={!canExport}
           onClick={exportExcel}
         >
           {exporting ? (

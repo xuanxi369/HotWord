@@ -3,6 +3,7 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import { useRosterWorkspace } from './hooks/useRosterWorkspace';
 import { useDraft } from './hooks/useDraft';
 import { hasWorkspace } from './lib/workspace';
+import type { Plan } from './lib/schema';
 import { WorkspaceLayout } from './components/WorkspaceLayout';
 import { DraftPanel } from './components/DraftPanel';
 import { MappingEditor } from './components/MappingEditor';
@@ -22,7 +23,9 @@ export default function SeatingWorkbench({ active, session, theme, setTheme, nav
 }) {
   const work = useRosterWorkspace();
   const draft = useDraft(work.workspace, work.restoreWorkspace, session.user?.email);
-  const [showSettings, setShowSettings] = useState(false), [showMapping, setShowMapping] = useState(false), [showHelp, setShowHelp] = useState(false);
+  const [showSettings, setShowSettings] = useState(false), [showHelp, setShowHelp] = useState(false);
+  const [mapping, setMapping] = useState<'edit' | { manual: Plan } | null>(null);
+  const mappingPlan = mapping === 'edit' ? work.workspace.plan : mapping?.manual;
   const awaitingRecovery = !draft.ready || !!draft.pending;
   async function analyze() {
     if (!session.selection || !session.modelSettings || !selectionAvailable(session.selection, session.modelSettings)) {
@@ -33,7 +36,7 @@ export default function SeatingWorkbench({ active, session, theme, setTheme, nav
   }
   async function clearWorkspace() {
     if (work.busy || work.reading || work.exporting) return;
-    if (await draft.discard()) { work.reset(); setShowMapping(false); }
+    if (await draft.discard()) { work.reset(); setMapping(null); }
   }
   // Hooks remain mounted on navigation, including in-flight recognition and autosave.
   if (!active) return null;
@@ -46,10 +49,14 @@ export default function SeatingWorkbench({ active, session, theme, setTheme, nav
           {session.userError && <div className="error-box" role="alert">{session.userError}</div>}
           <DraftPanel draft={draft} hasWork={hasWorkspace(work.workspace)} onClear={() => { void clearWorkspace(); }}/>
           {work.view === 'upload' ? <UploadPage work={work} session={session} onSettings={() => setShowSettings(true)}
-            onAnalyze={() => { void analyze(); }} onManual={() => { if (work.startManual()) setShowMapping(true); }} disabled={awaitingRecovery}/>
-            : <ReviewPage work={work} onMapping={() => setShowMapping(true)}/>}
+            onAnalyze={() => { void analyze(); }} onManual={() => {
+              const plan = work.prepareManualPlan();
+              if (plan) setMapping({ manual: plan });
+            }} disabled={awaitingRecovery}/>
+            : <ReviewPage work={work} onMapping={() => setMapping('edit')}/>}
         </WorkspaceLayout>
-        {showMapping && work.workspace.plan && <MappingEditor plan={work.workspace.plan} sheets={work.activeSheets} onClose={() => setShowMapping(false)} onSave={plan => { work.savePlan(plan); setShowMapping(false); }}/>}
+        {mappingPlan && <MappingEditor plan={mappingPlan} sheets={work.activeSheets} image={work.workspace.image}
+          onClose={() => setMapping(null)} onSave={plan => { work.savePlan(plan, mapping !== 'edit'); setMapping(null); }}/>}
         {showHelp && <HelpDialog onClose={() => setShowHelp(false)}/>}
       </div>
       <ModelPanel settings={session.modelSettings} loading={session.modelsLoading} loadError={session.modelsError} selection={session.selection} onSelect={session.setSelection}

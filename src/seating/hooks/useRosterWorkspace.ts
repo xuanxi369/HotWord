@@ -15,6 +15,8 @@ import { downloadRoster, readExcelFile } from '../lib/excel';
 import { prepareImage } from '../lib/image';
 
 const clearedEdits = { overrides: {}, excluded: [], manualAssignments: {} };
+const manualResultModel = '手动整理 · 未调用 AI';
+
 export function useRosterWorkspace() {
   const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace);
   const [view, setView] = useState<'upload' | 'review'>('upload');
@@ -78,6 +80,15 @@ export function useRosterWorkspace() {
     workspace.manualAssignments,
   ]);
   const review = calculated.data;
+  const manualPlanNeedsConfirmation =
+    !!workspace.plan && workspace.resultModel === manualResultModel && !workspace.manualMappingApplied;
+  const canExport = !!review &&
+    !manualPlanNeedsConfirmation &&
+    acknowledged &&
+    !review.errors.length &&
+    !review.unassigned.length &&
+    !!review.people.length &&
+    !exporting;
   const ignoredCells = useMemo(() => {
     const ignored = new Set([
       ...workspace.excluded,
@@ -167,6 +178,7 @@ export function useRosterWorkspace() {
         plan,
         ...clearedEdits,
         demo: false,
+        manualMappingApplied: false,
         resultModel: result.provider + ' · ' + result.model,
       });
       setView('review');
@@ -184,32 +196,27 @@ export function useRosterWorkspace() {
       setBusy(false);
     }
   }
-  function startManual(): boolean {
-    if (locked.current) return false;
+  function prepareManualPlan() {
+    if (locked.current) return;
     setError('');
     try {
       validateSheets(activeSheets);
-      update({
-        plan: createManualPlan(activeSheets),
-        ...clearedEdits,
-        demo: false,
-        resultModel: '手动整理 · 未调用 AI',
-      });
-      setView('review');
-      return true;
+      return createManualPlan(activeSheets);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : '请先上传表格。');
-      return false;
     }
   }
-  function savePlan(plan: Plan) {
-    const next = reconcileRosterOptions(plan, activeSheets, workspace);
+  function savePlan(plan: Plan, replaceWithManual: boolean) {
+    const next = replaceWithManual ? clearedEdits : reconcileRosterOptions(plan, activeSheets, workspace);
     update({
       plan,
       overrides: next.overrides || {},
       excluded: next.excluded || [],
       manualAssignments: next.manualAssignments || {},
+      manualMappingApplied: replaceWithManual || workspace.resultModel === manualResultModel,
+      ...(replaceWithManual && { demo: false, resultModel: manualResultModel }),
     });
+    setView('review');
     setError('');
   }
   function editPerson(person: Person, key: keyof PersonOverride, value: string) {
@@ -256,15 +263,7 @@ export function useRosterWorkspace() {
     }));
   }
   async function exportExcel() {
-    if (
-      !review ||
-      !acknowledged ||
-      review.errors.length ||
-      review.unassigned.length ||
-      !review.people.length ||
-      exporting
-    )
-      return;
+    if (!canExport) return;
     const currentRevision = revision.current;
     const people = review.people.map((person) => ({ ...person }));
     setExporting(true);
@@ -299,6 +298,8 @@ export function useRosterWorkspace() {
     notice,
     acknowledged,
     setAcknowledged,
+    manualPlanNeedsConfirmation,
+    canExport,
     exported,
     restoreWorkspace,
     reset,
@@ -306,7 +307,7 @@ export function useRosterWorkspace() {
     uploadImage: (file: File) => upload(file, 'image'),
     loadDemo,
     analyze,
-    startManual,
+    prepareManualPlan,
     savePlan,
     editPerson,
     exclude,

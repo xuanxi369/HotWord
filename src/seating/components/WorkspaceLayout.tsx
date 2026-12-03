@@ -10,7 +10,13 @@ export function WorkspaceLayout({ work, disabled, children }: { work: RosterWork
       <div><span className="eyebrow">草稿保存在浏览器，请留意</span><h1>{view === 'upload' ? '座次表-人员库。' : '核对，即可导出。'}</h1>
         <p>{view === 'upload' ? '上传座次图和 Excel，识别分区，核对后带走完整名单。' : `${excelName} · ${resultModel}`}</p></div>
       <div className="heading-actions">{view === 'upload'
-        ? <button className="secondary-btn" onClick={loadDemo} disabled={busy || reading || exporting || disabled}><Sparkles size={16}/>体验示例</button>
+        ? <>
+          <button className="secondary-btn" onClick={loadDemo} disabled={busy || reading || exporting || disabled}><Sparkles size={16}/>体验示例</button>
+          {work.workspace.plan && <button className="primary-btn" disabled={busy || reading || exporting || disabled} onClick={() => {
+            setView('review');
+            setError('');
+          }}><Users size={16}/>继续核对</button>}
+        </>
         : <button className="secondary-btn" disabled={busy || reading || exporting} onClick={() => { setView('upload'); setError(''); }}><Upload size={16}/>返回准备资料</button>}</div>
     </div>
     <nav className="stepper" aria-label="座次整理流程">

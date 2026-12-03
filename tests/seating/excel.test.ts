@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import ExcelJS from 'exceljs';
 import { createRosterBuffer, parseExcel, checkXlsxArchive } from '../../src/seating/lib/excel';
-import { buildRoster } from '../../src/seating/lib/roster';
+import { buildRoster, reconcileRosterOptions } from '../../src/seating/lib/roster';
 import { forumFixture } from './fixtures';
 import type { Plan } from '../../src/seating/lib/schema';
 
@@ -22,6 +22,46 @@ describe('XLSX 实际文件读写', () => {
     expect(ws.getCell('A2').type).toBe(ExcelJS.ValueType.String);
     expect(ws.getCell('B2').value).toBe('00123456789');
     expect(ws.getCell('B2').numFmt).toBe('@');
+  });
+  it('已忽略的名单字段保持空白，恢复后读回原始值', async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('名单');
+    sheet.addRow(['张三', '00123456789', '测试单位', '测试职务']);
+    sheet.addRow(['李四', '00000000123', '其他单位', '其他职务']);
+    const sheets = await parseExcel(new Uint8Array(await workbook.xlsx.writeBuffer()).buffer);
+    const plan: Plan = {
+      summary: '', warnings: [],
+      ignoredCells: [
+        { sheet: '名单', address: 'B1', reason: '忽略手机号' },
+        { sheet: '名单', address: 'D1', reason: '忽略职务' },
+      ],
+      zones: [{
+        id: 'A', label: 'A区', position: '', rows: null, columns: null,
+        direction: 'unknown', confidence: 'high', bbox: null,
+        sources: [{
+          sheet: '名单', range: 'A1:D2', mode: 'table', nameColumn: 'A',
+          phoneColumn: 'B', organizationColumn: 'C', titleColumn: 'D',
+        }],
+      }],
+    };
+    const options = reconcileRosterOptions(plan, sheets, { excluded: ['名单!C1'] });
+    const review = buildRoster(plan, sheets, options);
+    expect(review.unassigned).toEqual([]);
+    expect(review.people).toMatchObject([
+      { name: '张三', phone: '', organization: '', title: '' },
+      { name: '李四', phone: '00000000123', organization: '其他单位', title: '其他职务' },
+    ]);
+
+    const exported = new ExcelJS.Workbook();
+    await exported.xlsx.load((await createRosterBuffer(review.people)).buffer as ArrayBuffer);
+    const result = exported.worksheets[0];
+    expect(['B2', 'C2', 'D2'].map((address) => result.getCell(address).text)).toEqual(['', '', '']);
+    expect(result.getCell('B3').text).toBe('00000000123');
+
+    const restored = buildRoster({ ...plan, ignoredCells: [] }, sheets);
+    expect(restored.people[0]).toMatchObject({
+      phone: '00123456789', organization: '测试单位', title: '测试职务',
+    });
   });
   it('读取富文本、合并单元格与缓存公式，不重复合并格', async () => {
     const wb = new ExcelJS.Workbook();

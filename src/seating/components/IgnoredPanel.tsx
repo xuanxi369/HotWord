@@ -23,7 +23,7 @@ export function IgnoredPanel({
   return (
     <details className="ignored-panel">
       <summary>已忽略 / 排除的数据（{cells.length} 个单元格）</summary>
-      <p>AI 判断的标题和你排除的记录仍可恢复。恢复后需要重新核对。</p>
+      <p>已忽略的单元格和排除的记录都可以恢复。恢复后需要重新核对。</p>
       {cells.slice(safePage * pageSize, (safePage + 1) * pageSize).map((cell) => (
         <div className="ignored-row" key={cell.id}>
           <code>{cell.id}</code>

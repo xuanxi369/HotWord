@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { planSchema, sheetSchema, type Plan, type SheetData } from './schema';
+import { planSchema, sheetSchema, type Plan, type SheetData, type SourceCell } from './schema';
 import { buildRoster, columnName, parseAddress } from './roster';
 
 const text = z.string().max(512);
@@ -19,6 +19,7 @@ export const workspaceSchema = z
           /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value),
       ),
     plan: planSchema.nullable(),
+    manualMappingApplied: z.boolean().default(false),
     overrides: z.record(
       z.string(),
       z
@@ -48,6 +49,7 @@ export function emptyWorkspace(): Workspace {
     imageName: '',
     image: '',
     plan: null,
+    manualMappingApplied: false,
     overrides: {},
     excluded: [],
     manualAssignments: {},
@@ -91,14 +93,65 @@ export function validateWorkspace(value: unknown): Workspace {
   return workspace;
 }
 
+const manualHeaderFields = [
+  ['nameColumn', /^(?:姓名|人员姓名|嘉宾姓名|参会人姓名|参会人员姓名|name|fullname)$/iu],
+  ['phoneColumn', /^(?:手机号|手机号码|手机|电话|电话号码|联系电话|联系手机|phone|mobile)$/iu],
+  ['organizationColumn', /^(?:单位|单位名称|工作单位|所属单位|公司|公司名称|机构|机构名称|organization|company)$/iu],
+  ['titleColumn', /^(?:职务|职位|岗位|职称|title|jobtitle|position)$/iu],
+] as const;
+
+type ManualHeaderField = (typeof manualHeaderFields)[number][0];
+
+function findManualHeader(sheet: SheetData, singleColumn: boolean) {
+  const matchesByRow = new Map<number, { field: ManualHeaderField; cell: SourceCell }[]>();
+  for (const cell of sheet.cells) {
+    const label = cell.text.normalize('NFKC').replace(/\s+/gu, '');
+    const field = manualHeaderFields.find(([, pattern]) => pattern.test(label))?.[0];
+    if (!field) continue;
+    const matches = matchesByRow.get(cell.row) ?? [];
+    matches.push({ field, cell });
+    matchesByRow.set(cell.row, matches);
+  }
+
+  const candidates = [...matchesByRow].filter(
+    ([, matches]) =>
+      (singleColumn || matches.length > 1) && matches.some(({ field }) => field === 'nameColumn'),
+  );
+  if (candidates.length !== 1) return;
+  const [row, matches] = candidates[0];
+  if (new Set(matches.map(({ field }) => field)).size !== matches.length) return;
+  return { row, matches };
+}
+
 export function createManualPlan(sheets: SheetData[]): Plan {
-  const first = sheets[0];
-  const rows = first.cells.map((cell) => cell.row),
-    columns = first.cells.map((cell) => cell.column);
+  const sheet = sheets.find((candidate) => candidate.cells.length);
+  if (!sheet) throw new Error('选中的工作表没有可用数据。');
+  const rows = sheet.cells.map((cell) => cell.row);
+  const columns = sheet.cells.map((cell) => cell.column);
+  const lastRow = Math.max(...rows);
+  const header = findManualHeader(sheet, Math.min(...columns) === Math.max(...columns));
+  // A header-only sheet still needs a valid range so the editor can be opened.
+  const firstRow = header ? Math.min(header.row + 1, lastRow) : Math.min(...rows);
+  const sourceColumns = header
+    ? [
+        ...header.matches.map(({ cell }) => cell.column),
+        ...sheet.cells.filter((cell) => cell.row >= firstRow).map((cell) => cell.column),
+      ]
+    : columns;
+  const firstColumn = columnName(Math.min(...sourceColumns));
+  const lastColumn = columnName(Math.max(...sourceColumns));
+  const fieldColumn = (field: ManualHeaderField) => {
+    const match = header?.matches.find((candidate) => candidate.field === field);
+    return match ? columnName(match.cell.column) : null;
+  };
   return {
     summary: '手动整理：请根据会场图设置各分区和人员来源范围。',
     warnings: [],
-    ignoredCells: [],
+    ignoredCells: header?.matches.map(({ cell }) => ({
+      sheet: sheet.name,
+      address: cell.address,
+      reason: '名单字段表头',
+    })) ?? [],
     zones: [
       {
         id: 'A',
@@ -111,18 +164,13 @@ export function createManualPlan(sheets: SheetData[]): Plan {
         bbox: null,
         sources: [
           {
-            sheet: first.name,
-            range:
-              columnName(Math.min(...columns)) +
-              Math.min(...rows) +
-              ':' +
-              columnName(Math.max(...columns)) +
-              Math.max(...rows),
-            mode: 'grid',
-            nameColumn: null,
-            phoneColumn: null,
-            organizationColumn: null,
-            titleColumn: null,
+            sheet: sheet.name,
+            range: `${firstColumn}${firstRow}:${lastColumn}${lastRow}`,
+            mode: header ? 'table' : 'grid',
+            nameColumn: fieldColumn('nameColumn'),
+            phoneColumn: fieldColumn('phoneColumn'),
+            organizationColumn: fieldColumn('organizationColumn'),
+            titleColumn: fieldColumn('titleColumn'),
           },
         ],
       },

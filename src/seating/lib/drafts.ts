@@ -16,7 +16,7 @@ export interface DraftStore {
 }
 
 export function createDraft(workspace: Workspace, now = new Date()): Draft {
-  // Explicit allowlist: authentication, confirmation and transient UI state never enter storage.
+  // Explicit allowlist: authentication, export confirmation and transient UI state never enter storage.
   const {
     sheets,
     selectedSheets,
@@ -24,6 +24,7 @@ export function createDraft(workspace: Workspace, now = new Date()): Draft {
     imageName,
     image,
     plan,
+    manualMappingApplied,
     overrides,
     excluded,
     manualAssignments,
@@ -41,6 +42,7 @@ export function createDraft(workspace: Workspace, now = new Date()): Draft {
       imageName,
       image,
       plan,
+      manualMappingApplied,
       overrides,
       excluded,
       manualAssignments,

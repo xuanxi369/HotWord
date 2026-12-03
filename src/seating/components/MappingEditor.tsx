@@ -3,20 +3,24 @@ import { Plus, Trash2, X } from 'lucide-react';
 import { planSchema, type Plan, type SheetData, type SourceRange, type Zone } from '../lib/schema';
 import { buildRoster } from '../lib/roster';
 import { useDialog } from '../hooks/useDialog';
+import { ZoneBoxEditor } from './ZoneBoxEditor';
 
 export function MappingEditor({
   plan,
   sheets,
+  image,
   onSave,
   onClose,
 }: {
   plan: Plan;
   sheets: SheetData[];
+  image?: string;
   onSave: (plan: Plan) => void;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<Plan>(() => structuredClone(plan));
   const [error, setError] = useState('');
+  const [boxZoneId, setBoxZoneId] = useState<string>();
   const dialog = useDialog(onClose);
   const changed = JSON.stringify(draft) !== JSON.stringify(plan);
   useEffect(() => {
@@ -138,6 +142,27 @@ export function MappingEditor({
                   <Trash2 size={17} />
                 </button>
               </div>
+              {image && (
+                <>
+                  <button
+                    className="text-btn small"
+                    type="button"
+                    aria-expanded={boxZoneId === zone.id}
+                    aria-controls={boxZoneId === zone.id ? 'mapping-box-' + zone.id : undefined}
+                    onClick={() => setBoxZoneId(boxZoneId === zone.id ? undefined : zone.id)}
+                  >
+                    {zone.bbox ? '调整分区框' : '在图上框选'}
+                  </button>
+                  {boxZoneId === zone.id && (
+                    <ZoneBoxEditor
+                      id={'mapping-box-' + zone.id}
+                      image={image}
+                      box={zone.bbox}
+                      onChange={(bbox) => updateZone(zi, { bbox })}
+                    />
+                  )}
+                </>
+              )}
               {zone.sources.map((source, si) => (
                 <div className="mapping-source" key={si}>
                   <div className="source-fields">
