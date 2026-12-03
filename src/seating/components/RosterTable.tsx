@@ -1,21 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Grid2X2, Trash2 } from 'lucide-react';
 import type { RosterReview } from '../lib/roster';
 import type { Person, PersonOverride } from '../lib/schema';
+import type { getSeatingStatus } from '../lib/seating-plans';
 export function RosterTable({
   review,
   filter,
   setFilter,
   editPerson,
   exclude,
+  seating,
+  onArrange,
 }: {
   review: RosterReview;
-  filter: string;
-  setFilter: (filter: string) => void;
+  filter: string | null;
+  setFilter: (filter: string | null) => void;
   editPerson: (person: Person, key: keyof PersonOverride, value: string) => void;
   exclude: (id: string) => void;
+  seating: ReturnType<typeof getSeatingStatus>;
+  onArrange: (zoneId: string) => void;
 }) {
-  const plan = review;
+  const selectedZone = review.zones.find((zone) => zone.id === filter);
+  const showSeats = seating.seats.size > 0;
   const [search, setSearch] = useState(''),
     [page, setPage] = useState(0);
   const [editingIds, setEditingIds] = useState<string[]>();
@@ -24,7 +30,7 @@ export function RosterTable({
     () =>
       review.people.filter(
         (person) =>
-          (filter === 'all' || person.zoneId === filter) &&
+          (filter === null || person.zoneId === filter) &&
           (!search ||
             [
               person.name,
@@ -66,11 +72,13 @@ export function RosterTable({
           />
         </label>
       </div>
-      <div className="filter-tabs">
+      <div className="roster-filter-row">
+        <div className="filter-tabs">
         <button
-          className={filter === 'all' ? 'active' : ''}
+          className={filter === null ? 'active' : ''}
+          aria-pressed={filter === null}
           onClick={() => {
-            setFilter('all');
+            setFilter(null);
             setPage(0);
           }}
         >
@@ -80,6 +88,7 @@ export function RosterTable({
           <button
             key={z.id}
             className={filter === z.id ? 'active' : ''}
+            aria-pressed={filter === z.id}
             onClick={() => {
               setFilter(z.id);
               setPage(0);
@@ -88,6 +97,18 @@ export function RosterTable({
             {z.label} <span>{z.count}</span>
           </button>
         ))}
+        </div>
+        <div className="roster-seating-actions">
+          {selectedZone && seating.staleZones.has(selectedZone.id) && (
+            <span className="roster-seating-warning">人员已变动，请重新排座</span>
+          )}
+          <button type="button" className="secondary-btn"
+            disabled={!selectedZone?.count}
+            onClick={() => { if (selectedZone) onArrange(selectedZone.id); }}>
+            <Grid2X2 size={15} aria-hidden="true" />
+            {selectedZone ? '规则排座' : '选择分区后排座'}
+          </button>
+        </div>
       </div>
       <div className="roster-scroll">
         <table className="roster-table" onFocusCapture={event => {
@@ -104,11 +125,14 @@ export function RosterTable({
               <th>职务</th>
               <th>分座区域</th>
               <th>原表位置</th>
+              {showSeats && <th className="roster-seat">座位</th>}
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {shown.map((person, i) => (
+            {shown.map((person, i) => {
+              const seat = seating.seats.get(person.id);
+              return (
               <tr
                 key={person.id}
                 className={
@@ -139,7 +163,7 @@ export function RosterTable({
                     value={person.zoneId}
                     onChange={(e) => editPerson(person, 'zoneId', e.target.value)}
                   >
-                    {plan.zones.map((z) => (
+                    {review.zones.map((z) => (
                       <option key={z.id} value={z.id}>
                         {z.label}
                       </option>
@@ -152,6 +176,11 @@ export function RosterTable({
                 >
                   {person.sourceAddress}
                 </td>
+                {showSeats && (
+                  <td className="roster-seat" title={seat ? `区内 ${seat.number} 号位` : undefined}>
+                    {seat ? `${seat.row}排${seat.column}座` : '—'}
+                  </td>
+                )}
                 <td>
                   <button
                     className="icon-btn remove-person"
@@ -164,7 +193,8 @@ export function RosterTable({
                   </button>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
         {!shown.length && <div className="empty-search">没有匹配的人员记录。</div>}

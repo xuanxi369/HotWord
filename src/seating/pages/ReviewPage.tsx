@@ -7,9 +7,11 @@ import { RosterTable } from '../components/RosterTable';
 import { UnassignedPanel } from '../components/UnassignedPanel';
 import { IgnoredPanel } from '../components/IgnoredPanel';
 import { SourcePreview } from '../components/SourcePreview';
+import { SeatRuleDialog } from '../components/SeatRuleDialog';
 
 export function ReviewPage({ work, onMapping }: { work: RosterWorkspace; onMapping: () => void }) {
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState<string | null>(null);
+  const [seatingZoneId, setSeatingZoneId] = useState<string | null>(null);
   const { plan, image, demo } = work.workspace;
   const {
     review,
@@ -23,7 +25,7 @@ export function ReviewPage({ work, onMapping }: { work: RosterWorkspace; onMappi
     exported,
     exportExcel,
   } = work;
-  useEffect(() => setFilter('all'), [plan?.zones]);
+  useEffect(() => setFilter(null), [plan?.zones]);
   if (work.manualPlanNeedsConfirmation)
     return (
       <>
@@ -45,6 +47,9 @@ export function ReviewPage({ work, onMapping }: { work: RosterWorkspace; onMappi
         </button>
       </div>
     );
+  const seatingZone = review.zones.find((zone) => zone.id === seatingZoneId);
+  const staleZoneNames = review.zones.filter((zone) => work.seatingStatus.staleZones.has(zone.id))
+    .map((zone) => zone.label);
   return (
     <>
       <ZoneOverview
@@ -63,9 +68,24 @@ export function ReviewPage({ work, onMapping }: { work: RosterWorkspace; onMappi
         setFilter={setFilter}
         editPerson={work.editPerson}
         exclude={work.exclude}
+        seating={work.seatingStatus}
+        onArrange={setSeatingZoneId}
       />
+      {seatingZone && (
+        <SeatRuleDialog
+          key={seatingZone.id}
+          zone={seatingZone}
+          people={review.people.filter((person) => person.zoneId === seatingZone.id)}
+          initial={Object.hasOwn(work.workspace.seating, seatingZone.id)
+            ? work.workspace.seating[seatingZone.id].options : undefined}
+          onClose={() => setSeatingZoneId(null)}
+          onApply={(options) => {
+            if (work.applySeating(seatingZone.id, options)) setSeatingZoneId(null);
+          }}
+        />
+      )}
       <IgnoredPanel cells={ignoredCells} plan={plan} onRestore={work.restore} />
-      <SourcePreview sheets={activeSheets} />
+      <SourcePreview sheets={activeSheets} people={review.people} />
       <section className={'export-panel ' + (exported ? 'exported' : '')}>
         <label className="acknowledgement">
           <input
@@ -76,6 +96,9 @@ export function ReviewPage({ work, onMapping }: { work: RosterWorkspace; onMappi
           <span>
             <strong>我已核对分区、名单与人数</strong>
             <small>包括重名、姓名备注、缺失信息，以及人数多于或少于座位容量的情况。</small>
+            {!!staleZoneNames.length && <small className="roster-seating-warning">
+              {staleZoneNames.join('、')} 的人员已变动，重新排座后才会导出这些分区的座位。
+            </small>}
           </span>
         </label>
         <button

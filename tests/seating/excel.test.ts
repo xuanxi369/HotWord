@@ -22,6 +22,26 @@ describe('XLSX 实际文件读写', () => {
     expect(ws.getCell('A2').type).toBe(ExcelJS.ValueType.String);
     expect(ws.getCell('B2').value).toBe('00123456789');
     expect(ws.getCell('B2').numFmt).toBe('@');
+    expect(wb.worksheets).toHaveLength(1);
+  });
+  it('人员库保留五字段并附上已确认座位的排座表', async () => {
+    const { plan, sheets } = forumFixture();
+    const people = buildRoster(plan, sheets).people.slice(0, 3);
+    const [first, second] = people;
+    const seats = new Map([
+      [first.id, { row: 1, column: 2, number: 1, personId: first.id }],
+      [second.id, { row: 1, column: 1, number: 2, personId: second.id }],
+    ]);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load((await createRosterBuffer(people, seats)).buffer as ArrayBuffer);
+    expect(workbook.worksheets[0].columnCount).toBe(5);
+    expect(workbook.worksheets[0].rowCount).toBe(4);
+    const schedule = workbook.getWorksheet('排座表')!;
+    expect(schedule.rowCount).toBe(3);
+    expect(schedule.getRow(2).values).toEqual([undefined, second.zone, 1, 1, 2,
+      second.name, second.organization, second.title, second.id]);
+    expect(schedule.getRow(3).values).toEqual([undefined, first.zone, 1, 2, 1,
+      first.name, first.organization, first.title, first.id]);
   });
   it('已忽略的名单字段保持空白，恢复后读回原始值', async () => {
     const workbook = new ExcelJS.Workbook();

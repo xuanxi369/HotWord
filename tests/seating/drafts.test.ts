@@ -10,6 +10,7 @@ import {
 import { emptyWorkspace, type Workspace } from '../../src/seating/lib/workspace';
 import { buildRoster } from '../../src/seating/lib/roster';
 import { demoData } from '../../src/seating/lib/demo';
+import { getSeatingStatus } from '../../src/seating/lib/seating-plans';
 
 function fixture(): Workspace {
   const { sheets, plan } = demoData();
@@ -52,6 +53,28 @@ describe('本机草稿', () => {
     const { manualMappingApplied, ...legacyWorkspace } = draft.workspace;
     const restored = parseDraft({ ...draft, workspace: legacyWorkspace }).workspace;
     expect(restored).toEqual({ ...legacyWorkspace, manualMappingApplied: false });
+  });
+  it('恢复已确认座位，姓名修改保留座位，分区人员增减后暂停使用该区排座', () => {
+    const workspace = fixture();
+    const people = buildRoster(workspace.plan!, workspace.sheets, workspace).people;
+    const members = people.filter((person) => person.zoneId === 'A');
+    workspace.seating.A = {
+      options: { rule: 'sequential', rows: [members.length], facing: 'away-from-viewer',
+        prioritySide: 'left', center: 'auto', blockAfter: [], guestRow: 1, guestCount: 0,
+        priorities: {}, fixed: {} },
+      seats: members.map((person, i) => ({ personId: person.id, row: 1, column: i + 1, number: i + 1 })),
+    };
+    const draft = createDraft(workspace);
+    const { seating, ...legacyWorkspace } = draft.workspace;
+    expect(parseDraft({ ...draft, workspace: legacyWorkspace }).workspace.seating).toEqual({});
+    const restored = parseDraft(JSON.parse(JSON.stringify(draft))).workspace;
+    expect(restored.seating).toEqual(seating);
+    const renamed = people.map((person) => person.id === members[0].id ? { ...person, name: '更名' } : person);
+    expect(getSeatingStatus(renamed, restored.seating).seats.size).toBe(members.length);
+    const moved = renamed.map((person) => person.id === members[0].id ? { ...person, zoneId: 'B' } : person);
+    const stale = getSeatingStatus(moved, restored.seating);
+    expect(stale.seats.size).toBe(0);
+    expect(stale.staleZones).toEqual(new Set(['A']));
   });
   it('存储白名单排除访问口令、密钥、导出确认与连接状态', () => {
     const draft = createDraft({

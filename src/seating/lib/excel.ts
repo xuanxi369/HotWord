@@ -8,6 +8,7 @@ import {
   type SheetData,
 } from './schema';
 import { columnName } from './roster';
+import type { AssignedSeat } from './seating-plans';
 
 // Inspect central-directory size declarations before a ZIP library decompresses XLSX.
 export function checkXlsxArchive(buffer: ArrayBuffer) {
@@ -105,7 +106,7 @@ export async function readExcelFile(file: File) {
   if (file.size > MAX_FILE_BYTES) throw new Error('Excel 文件请控制在 10MB 以内。');
   return parseExcel(await file.arrayBuffer());
 }
-export async function createRosterBuffer(people: Person[]) {
+export async function createRosterBuffer(people: Person[], seats?: ReadonlyMap<string, AssignedSeat>) {
   const ExcelJS = (await import('exceljs')).default;
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('人员库-默认人员库模板');
@@ -134,10 +135,45 @@ export async function createRosterBuffer(people: Person[]) {
     row.getCell(2).numFmt = '@';
   }
   sheet.autoFilter = { from: 'A1', to: `E${people.length + 1}` };
+  const assignments = people.flatMap((person) => {
+    const seat = seats?.get(person.id);
+    return seat ? [{ person, seat }] : [];
+  });
+  if (assignments.length) {
+    const schedule = workbook.addWorksheet('排座表');
+    schedule.columns = [
+      { header: '分座区域', width: 18 },
+      { header: '排', width: 9 },
+      { header: '列', width: 9 },
+      { header: '区内座位号', width: 16 },
+      { header: '姓名', width: 30 },
+      { header: '单位', width: 36 },
+      { header: '职务', width: 28 },
+      { header: '原表位置', width: 30 },
+    ];
+    schedule.views = [{ state: 'frozen', ySplit: 1 }];
+    const header = schedule.getRow(1);
+    const rosterHeader = sheet.getRow(1);
+    header.font = rosterHeader.font;
+    header.fill = rosterHeader.fill;
+    header.height = rosterHeader.height;
+    header.alignment = rosterHeader.alignment;
+    const zones = new Map([...new Set(assignments.map(({ person }) => person.zoneId))]
+      .map((zoneId, index) => [zoneId, index]));
+    assignments.sort((a, b) =>
+      zones.get(a.person.zoneId)! - zones.get(b.person.zoneId)! ||
+      a.seat.row - b.seat.row ||
+      a.seat.column - b.seat.column);
+    for (const { person, seat } of assignments) {
+      schedule.addRow([person.zone, seat.row, seat.column, seat.number,
+        person.name, person.organization, person.title, person.id]);
+    }
+    schedule.autoFilter = { from: 'A1', to: `H${assignments.length + 1}` };
+  }
   return new Uint8Array(await workbook.xlsx.writeBuffer());
 }
-export async function downloadRoster(people: Person[]) {
-  const bytes = await createRosterBuffer(people);
+export async function downloadRoster(people: Person[], seats?: ReadonlyMap<string, AssignedSeat>) {
+  const bytes = await createRosterBuffer(people, seats);
   const url = URL.createObjectURL(
     new Blob([bytes.buffer as ArrayBuffer], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

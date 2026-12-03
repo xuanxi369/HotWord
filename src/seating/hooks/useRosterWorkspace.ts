@@ -13,8 +13,10 @@ import { createManualPlan, emptyWorkspace, type Workspace } from '../lib/workspa
 import { demoData } from '../lib/demo';
 import { downloadRoster, readExcelFile } from '../lib/excel';
 import { prepareImage } from '../lib/image';
+import { calculateSeating, type SeatingOptions } from '../lib/seat-order';
+import { getSeatingStatus } from '../lib/seating-plans';
 
-const clearedEdits = { overrides: {}, excluded: [], manualAssignments: {} };
+const clearedEdits = { overrides: {}, excluded: [], manualAssignments: {}, seating: {} };
 const manualResultModel = '手动整理 · 未调用 AI';
 
 export function useRosterWorkspace() {
@@ -80,6 +82,8 @@ export function useRosterWorkspace() {
     workspace.manualAssignments,
   ]);
   const review = calculated.data;
+  const seatingStatus = useMemo(() => getSeatingStatus(review?.people ?? [], workspace.seating),
+    [review?.people, workspace.seating]);
   const manualPlanNeedsConfirmation =
     !!workspace.plan && workspace.resultModel === manualResultModel && !workspace.manualMappingApplied;
   const canExport = !!review &&
@@ -213,11 +217,26 @@ export function useRosterWorkspace() {
       overrides: next.overrides || {},
       excluded: next.excluded || [],
       manualAssignments: next.manualAssignments || {},
+      seating: replaceWithManual ? {} : Object.fromEntries(plan.zones.flatMap(({ id }) =>
+        Object.hasOwn(workspace.seating, id) ? [[id, workspace.seating[id]]] : [])),
       manualMappingApplied: replaceWithManual || workspace.resultModel === manualResultModel,
       ...(replaceWithManual && { demo: false, resultModel: manualResultModel }),
     });
     setView('review');
     setError('');
+  }
+  function applySeating(zoneId: string, options: SeatingOptions) {
+    const people = review?.people.filter((person) => person.zoneId === zoneId);
+    if (!people?.length) return false;
+    const result = calculateSeating(people, options);
+    if (result.error || result.unseated.length) return false;
+    const seats = result.seats.flatMap(({ row, column, number, personId }) =>
+      personId === undefined ? [] : [{ row, column, number, personId }]);
+    update((previous) => ({
+      ...previous,
+      seating: { ...previous.seating, [zoneId]: { options, seats } },
+    }));
+    return true;
   }
   function editPerson(person: Person, key: keyof PersonOverride, value: string) {
     update((previous) => ({
@@ -269,7 +288,7 @@ export function useRosterWorkspace() {
     setExporting(true);
     setError('');
     try {
-      await downloadRoster(people);
+      await downloadRoster(people, seatingStatus.seats);
       if (revision.current === currentRevision) {
         setExported(true);
         setNotice('人员库已导出，包含当前核对后的全部记录。');
@@ -286,6 +305,7 @@ export function useRosterWorkspace() {
     workspace,
     activeSheets,
     review,
+    seatingStatus,
     calculated,
     ignoredCells,
     view,
@@ -309,6 +329,7 @@ export function useRosterWorkspace() {
     analyze,
     prepareManualPlan,
     savePlan,
+    applySeating,
     editPerson,
     exclude,
     restore,

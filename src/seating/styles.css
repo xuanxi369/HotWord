@@ -980,12 +980,31 @@
   font-size: 10px;
   color: var(--muted);
 }
+.seating-workspace .roster-filter-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.seating-workspace .roster-seating-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 6px 18px 6px 0;
+}
+.seating-workspace .roster-seating-actions .secondary-btn {
+  padding: 7px 10px;
+}
+.seating-workspace .roster-seating-warning {
+  color: var(--muted);
+  font-size: 11px;
+}
 .seating-workspace .filter-tabs {
   display: flex;
   align-items: center;
   gap: 19px;
   padding: 0 22px;
-  border-bottom: 1px solid var(--line);
   overflow: auto;
 }
 .seating-workspace .filter-tabs button {
@@ -1056,6 +1075,10 @@
 .seating-workspace .roster-table th:nth-child(7) {
   width: 80px;
 }
+.seating-workspace .roster-table .roster-seat {
+  width: 95px;
+  white-space: nowrap;
+}
 .seating-workspace .roster-table th:last-child {
   width: 35px;
 }
@@ -1066,6 +1089,15 @@
 }
 .seating-workspace .roster-table tbody tr:hover {
   background: var(--inner-surface);
+}
+@media (max-width: 650px) {
+  .seating-workspace .roster-filter-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .seating-workspace .roster-seating-actions {
+    justify-content: flex-start;
+    padding: 6px 16px 10px;
+  }
 }
 .seating-workspace .roster-table input,
 .seating-workspace .roster-table select {
@@ -1197,8 +1229,7 @@
   color: #9a855e;
   font-size: 10px;
 }
-.seating-workspace .ignored-panel,
-.seating-workspace .source-preview {
+.seating-workspace .ignored-panel {
   background: var(--inner-surface);
   border: 1px solid var(--line);
   border-radius: 7px;
@@ -1207,8 +1238,7 @@
   color: var(--muted);
   font-size: 10px;
 }
-.seating-workspace .ignored-panel summary,
-.seating-workspace .source-preview summary {
+.seating-workspace .ignored-panel summary {
   cursor: pointer;
   color: var(--muted);
   font-weight: 500;
@@ -1236,54 +1266,78 @@
   font-size: 9px;
   color: var(--muted);
 }
-.seating-workspace .source-preview-tools {
+.seating-workspace .source-preview-trigger {
+  margin-top: 17px;
+}
+.dialog-content.seating-source-dialog {
   display: flex;
-  gap: 15px;
-  align-items: center;
-  margin: 12px 0;
-  color: var(--muted);
-  font-size: 9px;
-}
-.seating-workspace .source-preview-tools select {
-  padding: 6px 10px;
-  font-size: 10px;
-  color: var(--muted);
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-}
-.seating-workspace .source-grid-scroll {
+  flex-direction: column;
+  width: 1100px;
+  max-height: calc(100dvh - 28px);
   overflow: auto;
-  max-height: 330px;
+  color: var(--ink);
 }
-.seating-workspace .source-grid {
-  border-collapse: collapse;
-  font-size: 10px;
-  color: var(--muted);
+.seating-source-dialog .source-preview-tools {
+  margin-bottom: 12px;
 }
-.seating-workspace .source-grid th {
+.seating-source-dialog .source-preview-tools select {
+  max-width: 100%;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 13px;
+}
+.seating-source-dialog .source-grid-scroll {
+  overflow: auto;
+  min-height: 0;
+  max-height: min(60dvh, 620px);
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   background: var(--inner-surface);
+}
+.seating-source-dialog .source-grid {
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+.seating-source-dialog .source-grid th {
+  background: var(--surface);
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 400;
   position: sticky;
-  top: 0;
   z-index: 1;
 }
-.seating-workspace .source-grid th,
-.seating-workspace .source-grid td {
-  border: 1px solid var(--line);
-  padding: 8px;
-  min-width: 68px;
-  max-width: 140px;
+.seating-source-dialog .source-grid thead th {
+  top: 0;
+}
+.seating-source-dialog .source-grid th:first-child {
+  left: 0;
+  min-width: 36px;
+}
+.seating-source-dialog .source-grid thead th:first-child {
+  z-index: 2;
+}
+.seating-source-dialog .source-grid th,
+.seating-source-dialog .source-grid td {
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 10px;
+  min-width: 78px;
+  max-width: 180px;
   text-align: center;
 }
-.seating-workspace .source-grid td {
-  overflow-wrap: break-word;
-  background: var(--inner-surface);
+.seating-source-dialog .source-grid td {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-.seating-workspace .source-grid th:first-child {
-  min-width: 30px;
+.seating-source-dialog .source-grid .source-name-edited {
+  background: var(--soft);
+  font-weight: 650;
 }
 .seating-workspace .export-panel {
   display: flex;
@@ -1887,11 +1941,6 @@
   .seating-workspace .ignored-row small {
     display: none;
   }
-  .seating-workspace .source-preview-tools {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
   .seating-workspace .modal {
     padding: 21px;
     max-height: 92vh;
@@ -2126,7 +2175,7 @@
   backdrop-filter: blur(var(--card-blur)); -webkit-backdrop-filter: blur(var(--card-blur));
   box-shadow: 0 5px 24px #26331a06;
 }
-.seating-workspace :is(.drop-area, .venue-image, .source-preview, .roster-table thead, .mapping-zone, .source-range, .review-issues) { background: var(--inner-surface); border-color: var(--line); }
+.seating-workspace :is(.drop-area, .venue-image, .roster-table thead, .mapping-zone, .source-range, .review-issues) { background: var(--inner-surface); border-color: var(--line); }
 .seating-workspace :is(.drop-area:hover, .upload-card.dragging) { background: rgb(var(--inner-rgb) / calc(var(--inner-alpha) + .15)); }
 .seating-workspace .stepper { padding: 18px 24px; }
 .seating-workspace .page-heading .eyebrow { color: var(--muted); font-size: 11px; }
@@ -2145,7 +2194,6 @@
 .seating-workspace .analysis-footer > span { line-height: 1.8; }
 .seating-workspace .model-warning { font-size: 11px; line-height: 1.8; color: #865c29; margin-top: 14px; }
 .seating-workspace .model-hint { font-size: 11px; color: var(--muted); margin-top: 12px; }
-.seating-workspace .source-preview { max-height: none; white-space: normal; }
 .seating-workspace .modal { background: var(--dialog-surface); border: 1px solid var(--line); border-radius: 20px; color: var(--ink); }
 .seating-workspace .modal-backdrop { z-index: 90; backdrop-filter: blur(5px); }
 .seating-workspace .modal h2 { margin: 0; color: var(--ink); }
@@ -2153,7 +2201,7 @@
 .seating-workspace :is(.page-heading p, .upload-card-heading p, .analysis-card-title p, .roster-toolbar p, .analysis-controls label, .analysis-footer > span, .page-footer, .muted, .sheet-selection, .sheet-selection small, .output-explainer p, .file-name, .venue-footer, .source-address, .table-footer, .pagination, .modal-tip, .help-steps p) { color: var(--muted); }
 .seating-workspace :is(.drop-area strong, .section-title h3, .roster-table input, .roster-table select, .zone-summary-row strong, .acknowledgement strong) { color: var(--ink); }
 :root[data-theme='dark'] .seating-workspace { --green: #b8cba9; --green-dark: #d6e5c9; }
-:root[data-theme='dark'] .seating-workspace :is(.step, .step strong, .step-icon, .step > div > span, .text-btn, .icon-btn, .acknowledgement small, .roster-table th, .zone-summary-row small, .zone-amount > span, .output-explainer strong, .field-chips span, .modal label, .modal p, .source-preview summary, .roster-table td, .review-issues, .issue-chip, .drop-area > span, .browse-label, .upload-number) { color: var(--muted); }
+:root[data-theme='dark'] .seating-workspace :is(.step, .step strong, .step-icon, .step > div > span, .text-btn, .icon-btn, .acknowledgement small, .roster-table th, .zone-summary-row small, .zone-amount > span, .output-explainer strong, .field-chips span, .modal label, .modal p, .roster-table td, .review-issues, .issue-chip, .drop-area > span, .browse-label, .upload-number) { color: var(--muted); }
 :root[data-theme='dark'] .seating-workspace :is(.step-icon, .upload-icon, .upload-number, .browse-label, .analysis-spark, .output-icon, .field-chips span, .roster-table tbody tr:hover, .roster-table input:hover, .roster-table input:focus, .roster-table select:hover, .zone-summary-row:hover, .zone-summary-row.selected, .zone-summary-row.active, .table-footer, .mapping-zone, .help-note) { background: var(--inner-surface); border-color: var(--line); }
 :root[data-theme='dark'] .seating-workspace .step.current strong { color: var(--ink); }
 :root[data-theme='dark'] .seating-workspace .primary-btn { background: #394b33; color: #dfe9d7; border-color: #586c4f; }
@@ -2162,7 +2210,7 @@
 :root[data-theme='dark'] .seating-workspace .analyze-btn:hover:not(:disabled) { background: #3a5264; }
 :root[data-theme='dark'] .seating-workspace :is(.error-box, .model-warning, .danger-text) { background: #462f2c99; color: #efc7a2; border-color: #70523f; }
 :root[data-theme='dark'] .seating-workspace :is(.notice-box, .draft-panel) { color: #c4d7b7; }
-:root[data-theme='dark'] .seating-workspace :is(.draft-recovery, .issues-panel, .unassigned-panel, .review-issues, .issue-chip, .needs-review td:nth-child(2), .source-preview th) { background: var(--inner-surface); border-color: var(--line); }
+:root[data-theme='dark'] .seating-workspace :is(.draft-recovery, .issues-panel, .unassigned-panel, .review-issues, .issue-chip, .needs-review td:nth-child(2)) { background: var(--inner-surface); border-color: var(--line); }
 @media (max-width: 760px) {
   .seating-workspace main { padding: 28px 18px 18px; }
   .seating-workspace h1 { font-size: 25px; }
@@ -2187,4 +2235,4 @@
 :root[data-theme='dark'] .seating-workspace .danger-text { background: transparent; color: #e8b9a8; }
 :root[data-theme='dark'] .seating-workspace .review-notes-heading strong { color: var(--ink); }
 :root[data-theme='dark'] .seating-workspace .zone-summary-total > strong { color: var(--ink); }
-:root[data-theme='dark'] .seating-workspace :is(.source-grid th, .source-grid td, .source-preview-tools select, .unassigned-row select) { background: var(--inner-surface); color: var(--ink); border-color: var(--line); }
+:root[data-theme='dark'] .seating-workspace .unassigned-row select { background: var(--inner-surface); color: var(--ink); border-color: var(--line); }

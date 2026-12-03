@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { planSchema, sheetSchema, type Plan, type SheetData, type SourceCell } from './schema';
 import { buildRoster, columnName, parseAddress } from './roster';
+import { appliedSeatingSchema } from './seating-plans';
 
 const text = z.string().max(512);
 export const workspaceSchema = z
@@ -20,6 +21,7 @@ export const workspaceSchema = z
       ),
     plan: planSchema.nullable(),
     manualMappingApplied: z.boolean().default(false),
+    seating: z.record(z.string().regex(/^[A-Za-z0-9_-]{1,32}$/), appliedSeatingSchema).default({}),
     overrides: z.record(
       z.string(),
       z
@@ -50,6 +52,7 @@ export function emptyWorkspace(): Workspace {
     image: '',
     plan: null,
     manualMappingApplied: false,
+    seating: {},
     overrides: {},
     excluded: [],
     manualAssignments: {},

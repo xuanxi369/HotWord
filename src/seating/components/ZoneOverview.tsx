@@ -11,8 +11,8 @@ export function ZoneOverview({
   review: RosterReview;
   image: string;
   demo: boolean;
-  filter: string;
-  setFilter: (filter: string) => void;
+  filter: string | null;
+  setFilter: (filter: string | null) => void;
   onMapping: () => void;
 }) {
   const setShowMapping = (_open: boolean) => onMapping();
@@ -81,7 +81,7 @@ export function ZoneOverview({
               className={`zone-summary-row ${filter === zone.id ? 'selected' : ''}`}
               key={zone.id}
               onClick={() => {
-                setFilter(filter === zone.id ? 'all' : zone.id);
+                setFilter(filter === zone.id ? null : zone.id);
               }}
             >
               <span className={`zone-dot zone-color-${i % 4}`} />
